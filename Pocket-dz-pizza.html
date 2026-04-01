@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Pizza Pocket — Système de Commandes</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --teal:#0C5F5A;--teal2:#0E7A73;--gold:#F0C040;
+  --cream:#F7F2E8;--red:#C8291A;--dark:#081A19;--white:#fff;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--dark);min-height:100vh;overflow-x:hidden}
+
+/* SPLASH */
+#splash{position:fixed;inset:0;z-index:9999;background:linear-gradient(145deg,var(--dark),var(--teal));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .6s,transform .6s}
+#splash.hide{opacity:0;pointer-events:none;transform:scale(1.05)}
+.sp-pizza{font-size:60px;animation:bob 1s ease infinite alternate}
+@keyframes bob{to{transform:translateY(-10px)}}
+.sp-logo{font-family:'Playfair Display',serif;font-size:clamp(38px,9vw,68px);font-weight:900;color:var(--gold);line-height:1;text-align:center}
+.sp-logo span{color:#fff}
+.sp-sub{font-size:10px;letter-spacing:4px;color:rgba(255,255,255,.4);text-transform:uppercase;margin-top:2px}
+.sp-bar{width:56px;height:3px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden;margin-top:14px}
+.sp-bar::after{content:'';display:block;height:100%;width:0;background:var(--gold);border-radius:99px;animation:ld 1.6s ease forwards}
+@keyframes ld{to{width:100%}}
+
+/* PIN */
+#pinScreen{position:fixed;inset:0;z-index:500;background:linear-gradient(145deg,var(--dark),var(--teal));display:none;align-items:center;justify-content:center;padding:20px}
+#pinScreen.active{display:flex}
+.pin-card{background:rgba(255,255,255,.07);border:1px solid rgba(240,192,64,.3);border-radius:28px;padding:36px 28px;width:100%;max-width:340px;text-align:center;backdrop-filter:blur(18px);animation:popUp .5s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes popUp{from{opacity:0;transform:translateY(20px) scale(.95)}}
+.pin-logo{font-family:'Playfair Display',serif;font-size:32px;font-weight:900;color:var(--gold);margin-bottom:4px}
+.pin-logo span{color:#fff}
+.pin-hint{font-size:11px;letter-spacing:2px;color:rgba(255,255,255,.4);text-transform:uppercase;margin-bottom:24px}
+.pin-dots{display:flex;gap:10px;justify-content:center;margin-bottom:20px}
+.pin-dot{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:transparent;transition:all .2s}
+.pin-dot.filled{background:var(--gold);border-color:var(--gold)}
+.pin-dot.error{background:var(--red);border-color:var(--red);animation:shk .3s ease}
+@keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.pin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:10px}
+.pin-btn{padding:17px;border:none;border-radius:14px;background:rgba(255,255,255,.1);color:#fff;font-family:'Playfair Display',serif;font-size:20px;font-weight:700;cursor:pointer;transition:all .15s}
+.pin-btn:hover{background:rgba(255,255,255,.17)}
+.pin-btn:active{transform:scale(.91);background:var(--gold);color:var(--dark)}
+.pin-del{background:rgba(200,41,26,.3);color:var(--red)}
+.pin-del:hover{background:rgba(200,41,26,.45)!important}
+.pin-err{color:var(--red);font-size:12px;font-weight:600;min-height:18px;margin-top:2px}
+
+/* HOME */
+#home{min-height:100vh;background:linear-gradient(145deg,var(--dark),var(--teal));display:none;align-items:center;justify-content:center;padding:24px}
+#home.show{display:flex}
+.home-card{background:rgba(255,255,255,.06);border:1px solid rgba(240,192,64,.22);border-radius:30px;padding:44px 32px;width:100%;max-width:400px;text-align:center;backdrop-filter:blur(16px);animation:popUp .6s cubic-bezier(.34,1.56,.64,1) both}
+.home-brand{font-family:'Playfair Display',serif;font-size:48px;font-weight:900;color:var(--gold);line-height:1;margin-bottom:4px}
+.home-brand span{color:#fff}
+.home-tag{font-size:10px;letter-spacing:3px;color:rgba(255,255,255,.38);text-transform:uppercase;margin-bottom:32px}
+.home-btns{display:flex;flex-direction:column;gap:12px}
+.hbtn{padding:19px 22px;border:none;border-radius:16px;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;transition:all .2s}
+.hbtn:active{transform:scale(.96)}
+.hbtn-admin{background:var(--gold);color:var(--dark);box-shadow:0 4px 22px rgba(240,192,64,.32)}
+.hbtn-admin:hover{box-shadow:0 6px 30px rgba(240,192,64,.5);transform:translateY(-1px)}
+.hbtn-display{background:var(--teal2);color:#fff;border:1px solid rgba(255,255,255,.13)}
+.hbtn-display:hover{background:#13918a;transform:translateY(-1px)}
+.home-info{margin-top:24px;font-size:11px;color:rgba(255,255,255,.28);line-height:2}
+
+/* SCREEN */
+.screen{display:none;min-height:100vh;flex-direction:column}
+.screen.active{display:flex}
+
+/* TOPBAR */
+.topbar{background:var(--teal);padding:0 14px;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;box-shadow:0 2px 18px rgba(0,0,0,.22)}
+.tb-brand{font-family:'Playfair Display',serif;font-size:19px;font-weight:900;color:var(--gold)}
+.tb-brand span{color:#fff}
+.tb-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.badge{background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:3px 9px;border-radius:99px}
+.bsm{padding:6px 11px;border:none;border-radius:9px;font-size:11px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.11);color:#fff;transition:background .15s}
+.bsm:hover{background:rgba(255,255,255,.2)}
+.bsm-gold{background:var(--gold);color:var(--dark)}
+.bsm-gold:hover{background:#f5cb4a}
+
+/* ADMIN BODY */
+.admin-body{flex:1;padding:14px;padding-bottom:36px;max-width:700px;width:100%;margin:0 auto}
+.slbl{font-size:10px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:var(--teal2);margin:18px 0 10px;display:flex;align-items:center;gap:7px}
+.slbl::after{content:'';flex:1;height:1px;background:rgba(12,95,90,.14)}
+
+/* NUMBER GRID 00-99 */
+.num-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-bottom:2px}
+.num-btn{aspect-ratio:1;background:#fff;border:2px solid transparent;border-radius:10px;font-family:'Playfair Display',serif;font-size:13px;font-weight:700;color:var(--teal);cursor:pointer;box-shadow:0 1px 5px rgba(0,0,0,.07);transition:all .15s cubic-bezier(.34,1.56,.64,1);display:flex;align-items:center;justify-content:center}
+.num-btn:hover{border-color:var(--gold);transform:translateY(-2px) scale(1.07);box-shadow:0 4px 12px rgba(12,95,90,.18)}
+.num-btn:active{transform:scale(.93)}
+.num-btn.busy{background:var(--teal);color:var(--gold);border-color:var(--teal)}
+
+/* ORDERS */
+.olist{display:flex;flex-direction:column;gap:9px}
+.ocard{background:#fff;border-radius:16px;padding:13px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 2px 9px rgba(0,0,0,.06);border-right:4px solid var(--teal2);animation:slIn .3s ease both}
+@keyframes slIn{from{opacity:0;transform:translateX(-12px)}}
+.onum{background:var(--teal);color:var(--gold);font-family:'Playfair Display',serif;font-size:22px;font-weight:700;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.oinfo{flex:1;min-width:90px}
+.otitle{font-size:13px;font-weight:600;margin-bottom:2px}
+.osub{font-size:11px;color:#999}
+.oactions{display:flex;gap:6px;flex-wrap:wrap}
+.abtn{padding:7px 11px;border:none;border-radius:9px;font-size:11px;font-weight:600;cursor:pointer;transition:all .14s}
+.abtn:active{transform:scale(.93)}
+.a-recall{background:#FFF3CD;color:#856404}.a-recall:hover{background:#FFE69C}
+.a-sound{background:#D1ECF1;color:#0C5460}.a-sound:hover{background:#BEE5EB}
+.a-done{background:var(--teal);color:#fff}.a-done:hover{background:var(--teal2)}
+.empty-o{text-align:center;padding:36px 20px;color:#ccc}
+.empty-ico{font-size:44px;margin-bottom:8px}
+
+/* MODAL */
+.moverlay{position:fixed;inset:0;z-index:200;background:rgba(8,26,25,.82);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:18px}
+.moverlay.open{display:flex}
+.mbox{background:var(--cream);border-radius:24px;padding:24px 20px;width:100%;max-width:390px;max-height:90vh;overflow-y:auto;animation:popUp .35s cubic-bezier(.34,1.56,.64,1) both}
+.mtitle{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--teal);margin-bottom:14px}
+
+/* ORDER NUM DISPLAY */
+.on-display{background:var(--teal);border-radius:14px;padding:12px;text-align:center;margin-bottom:16px}
+.on-lbl{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.45);margin-bottom:2px}
+.on-num{font-family:'Playfair Display',serif;font-size:50px;font-weight:900;color:var(--gold);line-height:1}
+
+/* TYPE CARDS */
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+.tcard{padding:15px 9px;border:2px solid rgba(12,95,90,.14);border-radius:14px;background:#fff;font-size:13px;font-weight:600;cursor:pointer;text-align:center;transition:all .14s;line-height:1.4}
+.tcard .ico{font-size:22px;display:block;margin-bottom:4px}
+.tcard:hover{border-color:var(--teal);background:rgba(12,95,90,.04)}
+.tcard.sel{border-color:var(--teal);background:var(--teal);color:#fff}
+
+/* SELECTS */
+.srow{display:grid;grid-template-columns:1fr;gap:9px;margin-bottom:14px}
+.sgrp label{display:block;font-size:9px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--teal2);margin-bottom:5px}
+.sgrp select{width:100%;padding:11px 13px;border:2px solid rgba(12,95,90,.18);border-radius:11px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='7'%3E%3Cpath d='M1 1l4.5 4.5L10 1' stroke='%230C5F5A' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat left 12px center;appearance:none;cursor:pointer;color:var(--dark)}
+.sgrp select:focus{outline:none;border-color:var(--teal)}
+
+.mactions{display:flex;gap:9px;margin-top:6px}
+.mbtn{flex:1;padding:14px;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .14s}
+.mbtn:active{transform:scale(.96)}
+.mbtn-ok{background:var(--teal);color:#fff;box-shadow:0 3px 14px rgba(12,95,90,.28)}
+.mbtn-ok:hover{background:var(--teal2)}
+.mbtn-cn{background:rgba(0,0,0,.07);color:var(--dark)}
+.mbtn-cn:hover{background:rgba(0,0,0,.11)}
+
+/* ARCHIVE */
+.alist{margin-top:9px;max-height:55vh;overflow-y:auto}
+.aitem{display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.aitem:last-child{border-bottom:none}
+.anum{background:var(--teal);color:var(--gold);font-family:'Playfair Display',serif;font-size:17px;font-weight:700;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ainfo{flex:1}
+.atype{font-size:12px;font-weight:600}
+.atime{font-size:10px;color:#aaa}
+
+/* DISPLAY */
+#displayScreen{background:var(--dark);min-height:100vh}
+.dtopbar{background:rgba(255,255,255,.04);border-bottom:1px solid rgba(255,255,255,.06);padding:12px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.dbrand{font-family:'Playfair Display',serif;font-size:22px;font-weight:900;color:var(--gold)}
+.dbrand span{color:#fff}
+.dtag{font-size:9px;color:rgba(255,255,255,.3);letter-spacing:2px;text-transform:uppercase}
+.dclock{font-family:'Playfair Display',serif;font-size:19px;color:rgba(255,255,255,.45)}
+.dbody{padding:16px;flex:1;display:flex;flex-direction:column;gap:18px}
+.dslbl{font-size:9px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:rgba(240,192,64,.55);margin-bottom:10px;display:flex;align-items:center;gap:7px}
+.dslbl::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.06)}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.dcard{background:rgba(255,255,255,.05);border:1px solid rgba(240,192,64,.17);border-radius:18px;padding:20px 14px;text-align:center;position:relative;overflow:hidden;animation:cp .4s cubic-bezier(.34,1.56,.64,1) both}
+.dcard::before{content:'';position:absolute;inset:0;border-radius:18px;background:linear-gradient(135deg,rgba(240,192,64,.05) 0%,transparent 55%);pointer-events:none}
+@keyframes cp{from{opacity:0;transform:scale(.82)}}
+.dc-ico{font-size:26px;margin-bottom:5px}
+.dc-num{font-family:'Playfair Display',serif;font-size:46px;font-weight:900;color:var(--gold);line-height:1;margin-bottom:5px}
+.dc-type{font-size:12px;color:rgba(255,255,255,.65);font-weight:500}
+.dc-detail{font-size:10px;color:rgba(255,255,255,.32);margin-top:2px}
+.dc-badge{display:inline-block;background:var(--teal2);color:#fff;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 11px;border-radius:99px;margin-top:9px}
+.dc-new .dc-badge{background:var(--red);animation:pls 1.4s ease infinite}
+@keyframes pls{0%,100%{box-shadow:0 0 0 0 rgba(200,41,26,.5)}50%{box-shadow:0 0 0 8px rgba(200,41,26,0)}}
+.dempty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:rgba(255,255,255,.12);text-align:center;gap:9px;padding:36px}
+.dempty-ico{font-size:60px;opacity:.35}
+.dempty h2{font-family:'Playfair Display',serif;font-size:22px;color:rgba(255,255,255,.2)}
+.dempty p{font-size:12px}
+.dfooter{background:rgba(255,255,255,.02);border-top:1px solid rgba(255,255,255,.05);padding:9px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px}
+.dfi{font-size:10px;color:rgba(255,255,255,.28)}
+.dfi span{color:rgba(255,255,255,.5);font-weight:500}
+
+/* AUDIO WAVE */
+.aw{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--teal);border:2px solid var(--gold);border-radius:99px;padding:7px 18px;color:var(--gold);font-size:12px;font-weight:700;display:flex;align-items:center;gap:7px;opacity:0;pointer-events:none;z-index:9000;transition:opacity .3s;white-space:nowrap}
+.aw.show{opacity:1}
+.wbars{display:flex;align-items:flex-end;gap:2px;height:14px}
+.wb{width:3px;border-radius:99px;background:var(--gold);animation:wba .6s ease infinite alternate}
+.wb:nth-child(1){height:5px;animation-delay:0s}
+.wb:nth-child(2){height:13px;animation-delay:.1s}
+.wb:nth-child(3){height:9px;animation-delay:.2s}
+.wb:nth-child(4){height:14px;animation-delay:.3s}
+.wb:nth-child(5){height:7px;animation-delay:.4s}
+@keyframes wba{to{height:3px}}
+
+/* TOAST */
+.twrap{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:7px;align-items:center;pointer-events:none}
+.toast{background:var(--dark);color:#fff;font-size:12px;font-weight:500;padding:10px 16px;border-radius:10px;border-left:3px solid var(--gold);white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.28);animation:tin .3s ease, tout .3s ease 2.7s forwards}
+@keyframes tin{from{opacity:0;transform:translateY(9px)}}
+@keyframes tout{to{opacity:0;transform:translateY(9px)}}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:rgba(12,95,90,.22);border-radius:99px}
+
+@media(max-width:420px){
+  .num-grid{grid-template-columns:repeat(10,1fr);gap:3px}
+  .num-btn{font-size:10px;border-radius:7px}
+  .dgrid{grid-template-columns:repeat(2,1fr)}
+}
+
+/* TV MODE - Hide admin button on large screens (TV) */
+@media(min-width: 1024px) and (min-height: 600px){
+  .hbtn-admin{
+    display: none !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- AUDIO WAVE -->
+<div class="aw" id="aw">
+  <div class="wbars"><div class="wb"></div><div class="wb"></div><div class="wb"></div><div class="wb"></div><div class="wb"></div></div>
+  <span id="awTxt">Annonce...</span>
+</div>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="sp-pizza">🍕</div>
+  <div class="sp-logo">PIZZA<br><span>POCKET</span></div>
+  <div class="sp-sub">Une Pizza À Votre Mesure</div>
+  <div class="sp-bar"></div>
+</div>
+
+<!-- PIN UNIFIED (8 digits) -->
+<div id="pinScreen">
+  <div class="pin-card">
+    <div class="pin-logo">🔐 PIZZA <span>POCKET</span></div>
+    <div class="pin-hint">Code d'accès (8 chiffres)</div>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot" id="pd0"></div><div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div><div class="pin-dot" id="pd3"></div>
+      <div class="pin-dot" id="pd4"></div><div class="pin-dot" id="pd5"></div>
+      <div class="pin-dot" id="pd6"></div><div class="pin-dot" id="pd7"></div>
+    </div>
+    <div class="pin-grid">
+      <button class="pin-btn" onclick="pp('1')">1</button>
+      <button class="pin-btn" onclick="pp('2')">2</button>
+      <button class="pin-btn" onclick="pp('3')">3</button>
+      <button class="pin-btn" onclick="pp('4')">4</button>
+      <button class="pin-btn" onclick="pp('5')">5</button>
+      <button class="pin-btn" onclick="pp('6')">6</button>
+      <button class="pin-btn" onclick="pp('7')">7</button>
+      <button class="pin-btn" onclick="pp('8')">8</button>
+      <button class="pin-btn" onclick="pp('9')">9</button>
+      <button class="pin-btn pin-del" onclick="pdel()">⌫</button>
+      <button class="pin-btn" onclick="pp('0')">0</button>
+      <button class="pin-btn" onclick="pclr()" style="font-size:12px">✕</button>
+    </div>
+    <div class="pin-err" id="pinErr"></div>
+  </div>
+</div>
+
+<!-- HOME -->
+<div id="home">
+  <div class="home-card">
+    <div class="home-brand">PIZZA<br><span>POCKET</span></div>
+    <div class="home-tag">Une Pizza À Votre Mesure</div>
+    <div class="home-btns" id="homeBtns">
+      <button class="hbtn hbtn-admin" onclick="requestAdminPin()">📱 Administration</button>
+      <button class="hbtn hbtn-display" onclick="requestDisplayPin()">📺 Affichage Client</button>
+    </div>
+    <div class="home-info">📞 0555 92 38 29 — 0798 38 96 86<br>@Pizzapocket_dz</div>
+  </div>
+</div>
+
+<!-- ADMIN SCREEN -->
+<div id="adminScreen" class="screen">
+  <div class="topbar">
+    <div class="tb-brand">PIZZA <span>POCKET</span></div>
+    <div class="tb-right">
+      <span class="badge" id="cntBadge">0</span>
+      <button class="bsm bsm-gold" onclick="openArchive()">📦 Historique</button>
+      <button class="bsm" onclick="goHomeFromAdmin()">⬅ Accueil</button>
+    </div>
+  </div>
+  <div class="admin-body">
+    <div class="slbl">Numéro de commande — 00 à 99</div>
+    <div class="num-grid" id="numGrid"></div>
+    <div class="slbl" style="margin-top:22px">Commandes en attente</div>
+    <div class="olist" id="oList"></div>
+  </div>
+</div>
+
+<!-- DISPLAY SCREEN -->
+<div id="displayScreen" class="screen">
+  <div class="dtopbar">
+    <div>
+      <div class="dbrand">PIZZA <span>POCKET</span></div>
+      <div class="dtag">Une Pizza À Votre Mesure</div>
+    </div>
+    <div id="dclock" class="dclock"></div>
+  </div>
+  <div class="dbody" id="dbody"></div>
+  <div class="dfooter">
+    <div class="dfi">📞 <span>0555 92 38 29</span></div>
+    <div class="dfi">📞 <span>0798 38 96 86</span></div>
+    <div class="dfi">📍 <span>@Pizzapocket_dz</span></div>
+    <button class="bsm" onclick="goHomeFromDisplay()">⬅</button>
+  </div>
+</div>
+
+<!-- PIN MODAL FOR ADMIN (4 digits) -->
+<div class="moverlay" id="adminPinModal">
+  <div class="pin-card" style="background:var(--dark);border:2px solid var(--gold);max-width:320px">
+    <div class="pin-logo" style="color:var(--gold)">🔐 ADMIN</div>
+    <div class="pin-hint">Code Administration (4 chiffres)</div>
+    <div class="pin-dots" id="adminPinDots">
+      <div class="pin-dot" id="apd0"></div><div class="pin-dot" id="apd1"></div>
+      <div class="pin-dot" id="apd2"></div><div class="pin-dot" id="apd3"></div>
+    </div>
+    <div class="pin-grid">
+      <button class="pin-btn" onclick="adminPinPress('1')">1</button>
+      <button class="pin-btn" onclick="adminPinPress('2')">2</button>
+      <button class="pin-btn" onclick="adminPinPress('3')">3</button>
+      <button class="pin-btn" onclick="adminPinPress('4')">4</button>
+      <button class="pin-btn" onclick="adminPinPress('5')">5</button>
+      <button class="pin-btn" onclick="adminPinPress('6')">6</button>
+      <button class="pin-btn" onclick="adminPinPress('7')">7</button>
+      <button class="pin-btn" onclick="adminPinPress('8')">8</button>
+      <button class="pin-btn" onclick="adminPinPress('9')">9</button>
+      <button class="pin-btn pin-del" onclick="adminPinDel()">⌫</button>
+      <button class="pin-btn" onclick="adminPinPress('0')">0</button>
+      <button class="pin-btn" onclick="adminPinClear()" style="font-size:12px">✕</button>
+    </div>
+    <div class="pin-err" id="adminPinErr"></div>
+    <button class="mbtn mbtn-cn" style="margin-top:12px" onclick="closeAdminPinModal()">Annuler</button>
+  </div>
+</div>
+
+<!-- PIN MODAL FOR DISPLAY (4 digits) -->
+<div class="moverlay" id="displayPinModal">
+  <div class="pin-card" style="background:var(--dark);border:2px solid var(--gold);max-width:320px">
+    <div class="pin-logo" style="color:var(--gold)">📺 AFFICHAGE</div>
+    <div class="pin-hint">Code Affichage (4 chiffres)</div>
+    <div class="pin-dots" id="displayPinDots">
+      <div class="pin-dot" id="dpd0"></div><div class="pin-dot" id="dpd1"></div>
+      <div class="pin-dot" id="dpd2"></div><div class="pin-dot" id="dpd3"></div>
+    </div>
+    <div class="pin-grid">
+      <button class="pin-btn" onclick="displayPinPress('1')">1</button>
+      <button class="pin-btn" onclick="displayPinPress('2')">2</button>
+      <button class="pin-btn" onclick="displayPinPress('3')">3</button>
+      <button class="pin-btn" onclick="displayPinPress('4')">4</button>
+      <button class="pin-btn" onclick="displayPinPress('5')">5</button>
+      <button class="pin-btn" onclick="displayPinPress('6')">6</button>
+      <button class="pin-btn" onclick="displayPinPress('7')">7</button>
+      <button class="pin-btn" onclick="displayPinPress('8')">8</button>
+      <button class="pin-btn" onclick="displayPinPress('9')">9</button>
+      <button class="pin-btn pin-del" onclick="displayPinDel()">⌫</button>
+      <button class="pin-btn" onclick="displayPinPress('0')">0</button>
+      <button class="pin-btn" onclick="displayPinClear()" style="font-size:12px">✕</button>
+    </div>
+    <div class="pin-err" id="displayPinErr"></div>
+    <button class="mbtn mbtn-cn" style="margin-top:12px" onclick="closeDisplayPinModal()">Annuler</button>
+  </div>
+</div>
+
+<!-- ORDER MODAL -->
+<div class="moverlay" id="orderModal">
+  <div class="mbox">
+    <div class="on-display">
+      <div class="on-lbl">Numéro de commande</div>
+      <div class="on-num" id="mNum">00</div>
+    </div>
+    <div class="tgrid">
+      <div class="tcard" id="tc-table"    onclick="selType('table')">   <span class="ico">🍽️</span>Table</div>
+      <div class="tcard" id="tc-chaise"   onclick="selType('chaise')">  <span class="ico">🪑</span>Chaise</div>
+      <div class="tcard" id="tc-emporter" onclick="selType('emporter')"><span class="ico">🛍️</span>À emporter</div>
+      <div class="tcard" id="tc-livraison"onclick="selType('livraison')"><span class="ico">🛵</span>Livraison</div>
+    </div>
+    <div id="tableDiv" style="display:none">
+      <div class="srow"><div class="sgrp">
+        <label>Table (1 – 5)</label>
+        <select id="selTable">
+          <option value="">— Choisir table —</option>
+          <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+        </select>
+      </div></div>
+    </div>
+    <div id="chaiseDiv" style="display:none">
+      <div class="srow"><div class="sgrp">
+        <label>Chaise (1 – 4)</label>
+        <select id="selChaise">
+          <option value="">— Choisir chaise —</option>
+          <option>1</option><option>2</option><option>3</option><option>4</option>
+        </select>
+      </div></div>
+    </div>
+    <div class="mactions">
+      <button class="mbtn mbtn-cn" onclick="closeOM()">Annuler</button>
+      <button class="mbtn mbtn-ok" onclick="confirmOrder()">✅ Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ARCHIVE MODAL -->
+<div class="moverlay" id="archiveModal">
+  <div class="mbox">
+    <div class="mtitle">📦 Historique</div>
+    <div class="alist" id="aList"></div>
+    <div class="mactions" style="margin-top:12px">
+      <button class="mbtn mbtn-cn" onclick="closeArchive()">Fermer</button>
+      <button class="mbtn" style="background:var(--red);color:#fff" onclick="clearArchive()">🗑️ Vider</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="twrap" id="twrap"></div>
+
+<script>
+/* ═══════════════════════════════════
+   CONFIG
+═══════════════════════════════════ */
+const UNIFIED_PIN = '20302030';
+const ADMIN_PIN = '1234';
+const DISPLAY_PIN = '5678';
+const SK_O   = 'ppv5_orders';
+const SK_A   = 'ppv5_archive';
+const SK_SND = 'ppv5_sound';
+const SK_CTR = 'ppv5_counter';
+const SK_SESSION = 'ppv5_session'; // حفظ حالة الدخول
+
+/* ═══════════════════════════════════
+   STATE
+═══════════════════════════════════ */
+let orders=[], archive=[], curNum=null, curType=null;
+let newSet=new Set(), dispInt=null, clkInt=null, lastSnd=null;
+let pinBuf='';
+let adminPinBuf='';
+let displayPinBuf='';
+let currentMode = null; // 'admin' or 'display'
+let isAuthenticated = false;
+
+/* ═══════════════════════════════════
+   STORAGE & SYNC
+═══════════════════════════════════ */
+function save(){
+  try{
+    localStorage.setItem(SK_O,JSON.stringify(orders));
+    localStorage.setItem(SK_A,JSON.stringify(archive));
+    // Trigger storage event for other tabs/browsers
+    localStorage.setItem(SK_O + '_timestamp', Date.now().toString());
+  }catch(e){}
+}
+
+function load(){
+  try{
+    const savedOrders = localStorage.getItem(SK_O);
+    const savedArchive = localStorage.getItem(SK_A);
+    if(savedOrders) orders = JSON.parse(savedOrders);
+    if(savedArchive) archive = JSON.parse(savedArchive);
+  }catch(e){orders=[];archive=[];}
+}
+
+// Listen for storage changes from other tabs/browsers
+window.addEventListener('storage', function(e) {
+  if(e.key === SK_O || e.key === SK_O + '_timestamp') {
+    load();
+    if(currentMode === 'admin') {
+      renderAdmin();
+    } else if(currentMode === 'display') {
+      renderDisplay();
+      chkSnd(); // Check for new sound triggers
+    }
+  }
+  if(e.key === SK_SND && currentMode === 'display') {
+    chkSnd();
+  }
+});
+
+function nextNum(){
+  try{
+    let n=parseInt(localStorage.getItem(SK_CTR)||'0');
+    const lbl=String(n).padStart(2,'0');
+    localStorage.setItem(SK_CTR,String((n+1)%100));
+    return lbl;
+  }catch(e){return '00';}
+}
+
+/* ═══════════════════════════════════
+   SESSION MANAGEMENT (حفظ حالة الدخول)
+═══════════════════════════════════ */
+function saveSession(mode){
+  const session = {
+    mode: mode,
+    timestamp: Date.now(),
+    expires: Date.now() + (24 * 60 * 60 * 1000) // 24 hours
+  };
+  localStorage.setItem(SK_SESSION, JSON.stringify(session));
+  currentMode = mode;
+  isAuthenticated = true;
+}
+
+function checkSession(){
+  try{
+    const saved = localStorage.getItem(SK_SESSION);
+    if(saved){
+      const session = JSON.parse(saved);
+      if(session.expires > Date.now()){
+        // Session still valid
+        if(session.mode === 'admin'){
+          goToAdmin(true); // true = skip pin
+          return true;
+        } else if(session.mode === 'display'){
+          goToDisplay(true);
+          return true;
+        }
+      } else {
+        // Session expired
+        localStorage.removeItem(SK_SESSION);
+      }
+    }
+  }catch(e){}
+  return false;
+}
+
+function clearSession(){
+  localStorage.removeItem(SK_SESSION);
+  isAuthenticated = false;
+  currentMode = null;
+}
+
+/* ═══════════════════════════════════
+   UNIFIED PIN (8 digits)
+═══════════════════════════════════ */
+function pp(d){if(pinBuf.length>=8)return;pinBuf+=d;upDots();if(pinBuf.length===8)setTimeout(chkUnifiedPin,80);}
+function pdel(){pinBuf=pinBuf.slice(0,-1);upDots();}
+function pclr(){pinBuf='';upDots();}
+function upDots(){
+  for(let i=0;i<8;i++){const d=document.getElementById('pd'+i);if(d)d.classList.toggle('filled',i<pinBuf.length);d.classList.remove('error');}
+  document.getElementById('pinErr').textContent='';
+}
+function chkUnifiedPin(){
+  if(pinBuf===UNIFIED_PIN){
+    document.getElementById('pinScreen').classList.remove('active');
+    showHome();
+  }else{
+    for(let i=0;i<8;i++){const d=document.getElementById('pd'+i);if(d)d.classList.add('error');}
+    document.getElementById('pinErr').textContent='Code incorrect — réessayez';
+    setTimeout(()=>{pinBuf='';upDots();},900);
+  }
+}
+
+/* ═══════════════════════════════════
+   ADMIN PIN MODAL (4 digits)
+═══════════════════════════════════ */
+function requestAdminPin(){
+  adminPinBuf='';
+  updateAdminPinDots();
+  document.getElementById('adminPinErr').textContent='';
+  document.getElementById('adminPinModal').classList.add('open');
+}
+function adminPinPress(d){
+  if(adminPinBuf.length>=4)return;
+  adminPinBuf+=d;
+  updateAdminPinDots();
+  if(adminPinBuf.length===4)setTimeout(checkAdminPin,80);
+}
+function adminPinDel(){adminPinBuf=adminPinBuf.slice(0,-1);updateAdminPinDots();}
+function adminPinClear(){adminPinBuf='';updateAdminPinDots();}
+function updateAdminPinDots(){
+  for(let i=0;i<4;i++){
+    const d=document.getElementById('apd'+i);
+    if(d){d.classList.toggle('filled',i<adminPinBuf.length);d.classList.remove('error');}
+  }
+  document.getElementById('adminPinErr').textContent='';
+}
+function checkAdminPin(){
+  if(adminPinBuf===ADMIN_PIN){
+    closeAdminPinModal();
+    saveSession('admin');
+    goToAdmin(true);
+  }else{
+    for(let i=0;i<4;i++){
+      const d=document.getElementById('apd'+i);
+      if(d)d.classList.add('error');
+    }
+    document.getElementById('adminPinErr').textContent='Code incorrect (1234)';
+    setTimeout(()=>{adminPinBuf='';updateAdminPinDots();},900);
+  }
+}
+function closeAdminPinModal(){
+  document.getElementById('adminPinModal').classList.remove('open');
+  adminPinBuf='';
+}
+
+/* ═══════════════════════════════════
+   DISPLAY PIN MODAL (4 digits)
+═══════════════════════════════════ */
+function requestDisplayPin(){
+  displayPinBuf='';
+  updateDisplayPinDots();
+  document.getElementById('displayPinErr').textContent='';
+  document.getElementById('displayPinModal').classList.add('open');
+}
+function displayPinPress(d){
+  if(displayPinBuf.length>=4)return;
+  displayPinBuf+=d;
+  updateDisplayPinDots();
+  if(displayPinBuf.length===4)setTimeout(checkDisplayPin,80);
+}
+function displayPinDel(){displayPinBuf=displayPinBuf.slice(0,-1);updateDisplayPinDots();}
+function displayPinClear(){displayPinBuf='';updateDisplayPinDots();}
+function updateDisplayPinDots(){
+  for(let i=0;i<4;i++){
+    const d=document.getElementById('dpd'+i);
+    if(d){d.classList.toggle('filled',i<displayPinBuf.length);d.classList.remove('error');}
+  }
+  document.getElementById('displayPinErr').textContent='';
+}
+function checkDisplayPin(){
+  if(displayPinBuf===DISPLAY_PIN){
+    closeDisplayPinModal();
+    saveSession('display');
+    goToDisplay(true);
+  }else{
+    for(let i=0;i<4;i++){
+      const d=document.getElementById('dpd'+i);
+      if(d)d.classList.add('error');
+    }
+    document.getElementById('displayPinErr').textContent='Code incorrect (5678)';
+    setTimeout(()=>{displayPinBuf='';updateDisplayPinDots();},900);
+  }
+}
+function closeDisplayPinModal(){
+  document.getElementById('displayPinModal').classList.remove('open');
+  displayPinBuf='';
+}
+
+/* ═══════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════ */
+function showHome(){
+  clearSession();
+  document.getElementById('home').classList.add('show');
+  document.getElementById('adminScreen').classList.remove('active');
+  document.getElementById('displayScreen').classList.remove('active');
+  stopAll();
+}
+function goHomeFromAdmin(){showHome();}
+function goHomeFromDisplay(){showHome();}
+function goToAdmin(skipLoad = false){
+  document.getElementById('home').classList.remove('show');
+  document.getElementById('adminScreen').classList.add('active');
+  document.getElementById('displayScreen').classList.remove('active');
+  stopAll();
+  if(!skipLoad) load();
+  renderAdmin();
+  // Start checking for sound (but don't play on admin)
+  // Admin does NOT play sound
+}
+function goToDisplay(skipLoad = false){
+  document.getElementById('home').classList.remove('show');
+  document.getElementById('adminScreen').classList.remove('active');
+  document.getElementById('displayScreen').classList.add('active');
+  if(!skipLoad) load();
+  renderDisplay();
+  startClk();
+  dispInt=setInterval(()=>{
+    load();
+    renderDisplay();
+    chkSnd(); // Only display plays sound
+  },1200);
+}
+function stopAll(){clearInterval(dispInt);clearInterval(clkInt);dispInt=null;clkInt=null;}
+
+/* ═══════════════════════════════════
+   RENDER ADMIN
+═══════════════════════════════════ */
+function renderAdmin(){
+  const g=document.getElementById('numGrid');
+  g.innerHTML='';
+  for(let i=0;i<100;i++){
+    const lbl=String(i).padStart(2,'0');
+    const b=document.createElement('button');
+    b.className='num-btn'+(orders.find(o=>o.number===lbl)?' busy':'');
+    b.textContent=lbl;
+    b.onclick=()=>openOM(lbl);
+    g.appendChild(b);
+  }
+  document.getElementById('cntBadge').textContent=orders.length+' cmd';
+  const l=document.getElementById('oList');
+  if(!orders.length){l.innerHTML='<div class="empty-o"><div class="empty-ico">🍕</div><p>Aucune commande en attente</p></div>';return;}
+  l.innerHTML=orders.map(o=>`
+    <div class="ocard">
+      <div class="onum">${o.number}</div>
+      <div class="oinfo">
+        <div class="otitle">${tIco(o.type)} ${tLbl(o)}</div>
+        <div class="osub">${fmtT(o.time)}</div>
+      </div>
+      <div class="oactions">
+        <button class="abtn a-recall" onclick="recall('${o.number}',false)">📣 Rappel</button>
+        <button class="abtn a-sound"  onclick="recall('${o.number}',true)">🔊 Son</button>
+        <button class="abtn a-done"   onclick="complete('${o.number}')">✅ Terminé</button>
+      </div>
+    </div>`).join('');
+}
+
+/* ═══════════════════════════════════
+   RENDER DISPLAY
+═══════════════════════════════════ */
+function renderDisplay(){
+  const b=document.getElementById('dbody');
+  if(!orders.length){
+    b.innerHTML='<div class="dempty"><div class="dempty-ico">🍕</div><h2>Aucune commande prête</h2><p>Les commandes apparaîtront ici</p></div>';
+    return;
+  }
+  b.innerHTML=`<div>
+    <div class="dslbl">Commandes Prêtes</div>
+    <div class="dgrid">
+      ${orders.map((o,i)=>`
+        <div class="dcard${newSet.has(o.number)?' dc-new':''}" style="animation-delay:${i*.055}s">
+          <div class="dc-ico">${tIco(o.type)}</div>
+          <div class="dc-num">${o.number}</div>
+          <div class="dc-type">${tDispLbl(o.type)}</div>
+          ${o.type==='table'  ?`<div class="dc-detail">Table N° ${o.table}</div>`:''}
+          ${o.type==='chaise' ?`<div class="dc-detail">Chaise N° ${o.chaise}</div>`:''}
+          <div class="dc-badge">${newSet.has(o.number)?'🔔 Prêt !':'Prêt'}</div>
+        </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+/* ═══════════════════════════════════
+   ORDER MODAL
+═══════════════════════════════════ */
+function openOM(num){
+  if(orders.find(o=>o.number===num)){toast('Commande '+num+' déjà en cours');return;}
+  curNum=num;curType=null;
+  document.getElementById('mNum').textContent=num;
+  document.querySelectorAll('.tcard').forEach(c=>c.classList.remove('sel'));
+  document.getElementById('tableDiv').style.display='none';
+  document.getElementById('chaiseDiv').style.display='none';
+  document.getElementById('selTable').value='';
+  document.getElementById('selChaise').value='';
+  document.getElementById('orderModal').classList.add('open');
+}
+function closeOM(){document.getElementById('orderModal').classList.remove('open');curNum=null;curType=null;}
+function selType(t){
+  curType=t;
+  document.querySelectorAll('.tcard').forEach(c=>c.classList.remove('sel'));
+  document.getElementById('tc-'+t).classList.add('sel');
+  document.getElementById('tableDiv').style.display=t==='table'?'block':'none';
+  document.getElementById('chaiseDiv').style.display=t==='chaise'?'block':'none';
+}
+function confirmOrder(){
+  if(!curType){toast('Choisissez le type');return;}
+  let table=null,chaise=null;
+  if(curType==='table'){table=document.getElementById('selTable').value;if(!table){toast('Sélectionnez une table');return;}}
+  if(curType==='chaise'){chaise=document.getElementById('selChaise').value;if(!chaise){toast('Sélectionnez une chaise');return;}}
+  const o={number:curNum,type:curType,table,chaise,time:new Date().toISOString()};
+  orders.push(o);newSet.add(curNum);setTimeout(()=>newSet.delete(curNum),12000);
+  save();
+  trigSnd(curNum); // Send signal to display only (no sound on admin)
+  renderAdmin();
+  closeOM();
+  toast('✅ Commande '+curNum+' confirmée');
+}
+
+/* ═══════════════════════════════════
+   RECALL / COMPLETE
+═══════════════════════════════════ */
+function recall(n,s){
+  if(s){
+    trigSnd(n); // Only trigger sound, no announcement on admin
+  }
+  toast('📣 Commande '+n+' rappelée');
+}
+function complete(n){
+  const i=orders.findIndex(o=>o.number===n);
+  if(i!==-1){archive.unshift({...orders[i],completedTime:new Date().toISOString()});orders.splice(i,1);save();renderAdmin();toast('🎉 Commande '+n+' terminée');}
+}
+
+/* ═══════════════════════════════════
+   ARCHIVE
+═══════════════════════════════════ */
+function openArchive(){
+  const l=document.getElementById('aList');
+  l.innerHTML=!archive.length?'<p style="text-align:center;color:#aaa;padding:18px">Aucun historique</p>':
+    archive.slice(0,50).map(o=>`<div class="aitem"><div class="anum">${o.number}</div><div class="ainfo"><div class="atype">${tIco(o.type)} ${tLbl(o)}</div><div class="atime">${fmtT(o.completedTime)}</div></div></div>`).join('');
+  document.getElementById('archiveModal').classList.add('open');
+}
+function closeArchive(){document.getElementById('archiveModal').classList.remove('open');}
+function clearArchive(){archive=[];save();closeArchive();toast('🗑️ Historique vidé');}
+
+/* ═══════════════════════════════════
+   SOUND ENGINE - ONLY ON DISPLAY
+═══════════════════════════════════ */
+let actx=null;
+function getActx(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();return actx;}
+
+function chime(cb){
+  const ctx=getActx();
+  if(ctx.state==='suspended')ctx.resume();
+  [[523,0,.22],[659,.28,.22],[784,.56,.4]].forEach(([f,t,d])=>{
+    ['sine','triangle'].forEach((tp,k)=>{
+      const o=ctx.createOscillator(),g=ctx.createGain();
+      o.type=tp;o.frequency.value=f*(k?1.003:1);
+      g.gain.setValueAtTime(0,ctx.currentTime+t);
+      g.gain.linearRampToValueAtTime(k?.18:.6,ctx.currentTime+t+.03);
+      g.gain.linearRampToValueAtTime(0,ctx.currentTime+t+d);
+      o.connect(g);g.connect(ctx.destination);
+      o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+d+.05);
+    });
+  });
+  setTimeout(cb,1100);
+}
+
+function n2fr(s){
+  const n=parseInt(s,10);
+  const W=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf','vingt','vingt et un','vingt-deux','vingt-trois','vingt-quatre','vingt-cinq','vingt-six','vingt-sept','vingt-huit','vingt-neuf','trente','trente et un','trente-deux','trente-trois','trente-quatre','trente-cinq','trente-six','trente-sept','trente-huit','trente-neuf','quarante','quarante et un','quarante-deux','quarante-trois','quarante-quatre','quarante-cinq','quarante-six','quarante-sept','quarante-huit','quarante-neuf','cinquante','cinquante et un','cinquante-deux','cinquante-trois','cinquante-quatre','cinquante-cinq','cinquante-six','cinquante-sept','cinquante-huit','cinquante-neuf','soixante','soixante et un','soixante-deux','soixante-trois','soixante-quatre','soixante-cinq','soixante-six','soixante-sept','soixante-huit','soixante-neuf','soixante-dix','soixante et onze','soixante-douze','soixante-treize','soixante-quatorze','soixante-quinze','soixante-seize','soixante-dix-sept','soixante-dix-huit','soixante-dix-neuf','quatre-vingts','quatre-vingt-un','quatre-vingt-deux','quatre-vingt-trois','quatre-vingt-quatre','quatre-vingt-cinq','quatre-vingt-six','quatre-vingt-sept','quatre-vingt-huit','quatre-vingt-neuf','quatre-vingt-dix','quatre-vingt-onze','quatre-vingt-douze','quatre-vingt-treize','quatre-vingt-quatorze','quatre-vingt-quinze','quatre-vingt-seize','quatre-vingt-dix-sept','quatre-vingt-dix-huit','quatre-vingt-dix-neuf'];
+  return W[n]||s;
+}
+
+function n2ar(s){
+  const n=parseInt(s,10);
+  const W=['صفر','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة','عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر','عشرون','واحد وعشرون','اثنان وعشرون','ثلاثة وعشرون','أربعة وعشرون','خمسة وعشرون','ستة وعشرون','سبعة وعشرون','ثمانية وعشرون','تسعة وعشرون','ثلاثون','واحد وثلاثون','اثنان وثلاثون','ثلاثة وثلاثون','أربعة وثلاثون','خمسة وثلاثون','ستة وثلاثون','سبعة وثلاثون','ثمانية وثلاثون','تسعة وثلاثون','أربعون','واحد وأربعون','اثنان وأربعون','ثلاثة وأربعون','أربعة وأربعون','خمسة وأربعون','ستة وأربعون','سبعة وأربعون','ثمانية وأربعون','تسعة وأربعون','خمسون','واحد وخمسون','اثنان وخمسون','ثلاثة وخمسون','أربعة وخمسون','خمسة وخمسون','ستة وخمسون','سبعة وخمسون','ثمانية وخمسون','تسعة وخمسون','ستون','واحد وستون','اثنان وستون','ثلاثة وستون','أربعة وستون','خمسة وستون','ستة وستون','سبعة وستون','ثمانية وستون','تسعة وستون','سبعون','واحد وسبعون','اثنان وسبعون','ثلاثة وسبعون','أربعة وسبعون','خمسة وسبعون','ستة وسبعون','سبعة وسبعون','ثمانية وسبعون','تسعة وسبعون','ثمانون','واحد وثمانون','اثنان وثمانون','ثلاثة وثمانون','أربعة وثمانون','خمسة وثمانون','ستة وثمانون','سبعة وثمانون','ثمانية وثمانون','تسعة وثمانون','تسعون','واحد وتسعون','اثنان وتسعون','ثلاثة وتسعون','أربعة وتسعون','خمسة وتسعون','ستة وتسعون','سبعة وتسعون','ثمانية وتسعون','تسعة وتسعون'];
+  return W[n]||s;
+}
+
+function announce(numStr){
+  showAW('🎙️ Annonce commande '+numStr+'...');
+  chime(()=>{
+    speak(
+      `طلبيتك رقم ${n2ar(numStr)} جاهزة، تفضل من فضلك`,
+      'ar-SA', 1.0, 0.85, 1.02,
+      ()=>{
+        setTimeout(()=>{
+          speak(
+            `Commande numéro ${n2fr(numStr)}, votre commande est prête, veuillez vous présenter s'il vous plaît`,
+            'fr-FR', 1.0, 0.87, 1.05,
+            ()=>hideAW()
+          );
+        },450);
+      }
+    );
+  });
+}
+
+function speak(txt,lang,vol,rate,pitch,cb){
+  if(!window.speechSynthesis){cb&&cb();return;}
+  const syn=window.speechSynthesis;
+  syn.cancel();
+  const go=()=>{
+    const u=new SpeechSynthesisUtterance(txt);
+    u.lang=lang;
+    u.volume=vol;
+    u.rate=rate;
+    u.pitch=pitch;
+    const vv=syn.getVoices();
+    const femaleKeywords = ['female', 'femme', 'woman', 'samantha', 'fiona', 'amelie', 'marie', 'zuzana', 'paulina', 'monica', 'alice', 'victoria', 'google', 'natural', 'neural', 'premium'];
+    let best = null;
+    if(lang.startsWith('ar')) {
+      best = vv.find(v => v.lang === 'ar-SA' && (v.name.includes('Samantha') || v.name.includes('Zeina') || v.name.includes('Google')));
+      if(!best) best = vv.find(v => v.lang === 'ar-SA' && femaleKeywords.some(k => v.name.toLowerCase().includes(k)));
+      if(!best) best = vv.find(v => v.lang === 'ar-SA');
+      if(!best) best = vv.find(v => v.lang.startsWith('ar'));
+    } else if(lang.startsWith('fr')) {
+      best = vv.find(v => v.lang === 'fr-FR' && (v.name.includes('Amelie') || v.name.includes('Marie') || v.name.includes('Google') || v.name.includes('Fiona')));
+      if(!best) best = vv.find(v => v.lang === 'fr-FR' && femaleKeywords.some(k => v.name.toLowerCase().includes(k)));
+      if(!best) best = vv.find(v => v.lang === 'fr-FR');
+      if(!best) best = vv.find(v => v.lang.startsWith('fr'));
+    }
+    if(best) u.voice = best;
+    u.onend = () => { if(cb) cb(); };
+    u.onerror = () => { if(cb) cb(); };
+    try { syn.speak(u); } catch(e) { if(cb) cb(); }
+    setTimeout(() => { try { if(syn.paused) syn.resume(); } catch(e) {} }, 180);
+  };
+  if(syn.getVoices().length > 0) {
+    go();
+  } else {
+    syn.onvoiceschanged = () => {
+      syn.onvoiceschanged = null;
+      go();
+    };
+    setTimeout(go, 250);
+  }
+}
+
+function trigSnd(n){
+  try{
+    localStorage.setItem(SK_SND, JSON.stringify({n, ts: Date.now()}));
+    // Trigger storage event for other browsers
+    localStorage.setItem(SK_SND + '_timestamp', Date.now().toString());
+  }catch(e){}
+}
+
+function chkSnd(){
+  try{
+    const r = localStorage.getItem(SK_SND);
+    if(r && r !== lastSnd){
+      lastSnd = r;
+      const d = JSON.parse(r);
+      if(Date.now() - d.ts < 10000){
+        announce(d.n); // Only display plays sound
+      }
+    }
+  }catch(e){}
+}
+
+function showAW(t){document.getElementById('awTxt').textContent=t;document.getElementById('aw').classList.add('show');}
+function hideAW(){document.getElementById('aw').classList.remove('show');}
+
+/* ═══════════════════════════════════
+   CLOCK
+═══════════════════════════════════ */
+function startClk(){
+  const e=document.getElementById('dclock');
+  const tk=()=>{e.textContent=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});};
+  tk();clkInt=setInterval(tk,14000);
+}
+
+/* ═══════════════════════════════════
+   HELPERS
+═══════════════════════════════════ */
+function tIco(t){return{table:'🍽️',chaise:'🪑',emporter:'🛍️',livraison:'🛵'}[t]||'🍕';}
+function tDispLbl(t){return{table:'Table numérotée',chaise:'Chaise numérotée',emporter:'À emporter',livraison:'Livraison'}[t]||'';}
+function tLbl(o){
+  if(o.type==='table')return 'Table N° '+o.table;
+  if(o.type==='chaise')return 'Chaise N° '+o.chaise;
+  if(o.type==='emporter')return 'À emporter';
+  if(o.type==='livraison')return 'Livraison';
+  return '';
+}
+function fmtT(iso){return new Date(iso).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}
+function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.getElementById('twrap').appendChild(e);setTimeout(()=>e.remove(),3200);}
+
+/* ═══════════════════════════════════
+   MODAL CLOSE ON BG
+═══════════════════════════════════ */
+document.getElementById('orderModal').addEventListener('click',function(e){if(e.target===this)closeOM();});
+document.getElementById('archiveModal').addEventListener('click',function(e){if(e.target===this)closeArchive();});
+
+/* ═══════════════════════════════════
+   INIT — Check session first
+═══════════════════════════════════ */
+load();
+
+// Try to restore session
+if(!checkSession()){
+  // No valid session, show splash then PIN
+  setTimeout(()=>{
+    document.getElementById('splash').classList.add('hide');
+    setTimeout(()=>{
+      document.getElementById('splash').style.display='none';
+      document.getElementById('pinScreen').classList.add('active');
+    },600);
+  },1700);
+} else {
+  // Session restored, hide splash immediately
+  document.getElementById('splash').style.display='none';
+}
+</script>
+</body>
+</html>
